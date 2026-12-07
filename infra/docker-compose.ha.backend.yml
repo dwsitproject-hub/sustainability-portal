@@ -92,12 +92,12 @@ services:
   api-1:
     <<: *api
     ports:
-      - "${BE_PORT_1:?set BE_PORT_1 (checked free with ss -ltn)}:3001"
+      - "${BIND_ADDR:-0.0.0.0}:${BE_PORT_1:?set BE_PORT_1 (checked free with ss -ltn)}:3001"
 
   api-2:
     <<: *api
     ports:
-      - "${BE_PORT_2:?set BE_PORT_2 (checked free with ss -ltn)}:3001"
+      - "${BIND_ADDR:-0.0.0.0}:${BE_PORT_2:?set BE_PORT_2 (checked free with ss -ltn)}:3001"
 
 networks:
   slms:

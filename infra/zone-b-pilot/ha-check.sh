@@ -19,22 +19,23 @@ fe_env()  { ENV_FILE="$SLMS_ENV_DIR/frontend.env"; }
 code()    { curl -s -o /dev/null -m 8 -w '%{http_code}' "$1" || echo 000; }
 expect()  { local want="$1" url="$2" got; got="$(code "$url")"; if [ "$got" = "$want" ]; then log "OK   $url -> $got"; else warn "FAIL $url -> $got (wanted $want)"; FAIL=1; fi; }
 FAIL=0
+be_host() { local h; h="$(get_env BIND_ADDR)"; case "$h" in ""|0.0.0.0) echo 127.0.0.1 ;; *) echo "$h" ;; esac; }
 
 case "$CMD" in
   health)
     be_env; P1="$(get_env BE_PORT_1)"; P2="$(get_env BE_PORT_2)"
-    expect 200 "http://127.0.0.1:$P1/api/v1/health/live"
-    expect 200 "http://127.0.0.1:$P1/api/v1/health/ready"
-    expect 200 "http://127.0.0.1:$P2/api/v1/health/live"
-    expect 200 "http://127.0.0.1:$P2/api/v1/health/ready"
-    if [ -f "$SLMS_ENV_DIR/frontend.env" ]; then fe_env; expect 200 "http://127.0.0.1:$(get_env FE_PORT)/health"; fi
+    expect 200 "http://$(be_host):$P1/api/v1/health/live"
+    expect 200 "http://$(be_host):$P1/api/v1/health/ready"
+    expect 200 "http://$(be_host):$P2/api/v1/health/live"
+    expect 200 "http://$(be_host):$P2/api/v1/health/ready"
+    if [ -f "$SLMS_ENV_DIR/frontend.env" ]; then fe_env; expect 200 "http://$(be_host):$(get_env FE_PORT)/health"; fi
     ;;
 
   failover)
     N="${1:-80}"
     be_env; select_tier be
-    if [ -f "$SLMS_ENV_DIR/frontend.env" ] && [ -z "${FE_URL:-}" ]; then FE_URL="http://127.0.0.1:$(ENV_FILE="$SLMS_ENV_DIR/frontend.env" get_env FE_PORT)"; fi
-    FE_URL="${FE_URL:-http://127.0.0.1:$(get_env BE_PORT_1)}"
+    if [ -f "$SLMS_ENV_DIR/frontend.env" ] && [ -z "${FE_URL:-}" ]; then FE_URL="http://$(ENV_FILE="$SLMS_ENV_DIR/frontend.env" be_host):$(ENV_FILE="$SLMS_ENV_DIR/frontend.env" get_env FE_PORT)"; fi
+    FE_URL="${FE_URL:-http://$(be_host):$(get_env BE_PORT_1)}"
     ENDPOINT="$FE_URL/api/v1/health/ready"
     log "sending $N requests to $ENDPOINT; stopping api-1 after request $((N / 4))"
     ok=0; bad=0
@@ -53,15 +54,15 @@ case "$CMD" in
   dbdrop)
     be_env; select_tier be
     URL="$(pg_url "$(get_env DATABASE_URL)")"; P1="$(get_env BE_PORT_1)"
-    expect 200 "http://127.0.0.1:$P1/api/v1/health/ready"
+    expect 200 "http://$(be_host):$P1/api/v1/health/ready"
     log "terminating the application's DB sessions"
     pg_run "$URL" sh -c 'psql "$PGURL" -Atc "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid()"' >/dev/null || true
-    for i in $(seq 1 15); do sleep 2; [ "$(code "http://127.0.0.1:$P1/api/v1/health/ready")" = "200" ] && { log "OK   recovered after $((i * 2))s without a restart"; break; }; [ "$i" = 15 ] && { warn "FAIL did not recover in 30s"; FAIL=1; }; done
+    for i in $(seq 1 15); do sleep 2; [ "$(code "http://$(be_host):$P1/api/v1/health/ready")" = "200" ] && { log "OK   recovered after $((i * 2))s without a restart"; break; }; [ "$i" = 15 ] && { warn "FAIL did not recover in 30s"; FAIL=1; }; done
     ;;
 
   ratelimit)
     BASE="${1:-${FE_URL:-}}"
-    if [ -z "$BASE" ]; then be_env; BASE="http://127.0.0.1:$(get_env BE_PORT_1)"; fi
+    if [ -z "$BASE" ]; then be_env; BASE="http://$(be_host):$(get_env BE_PORT_1)"; fi
     log "up to ${RATELIMIT_REQUESTS:-25} wrong logins against $BASE/api/v1/auth/login (limit is AUTH_THROTTLE_LIMIT per minute per node; 2 nodes need up to 2x+1)"
     got429=0; codes=""
     for i in $(seq 1 "${RATELIMIT_REQUESTS:-25}"); do

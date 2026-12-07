@@ -31,7 +31,7 @@ services:
       NEXT_PUBLIC_API_URL: ${API_URL:-/api/v1}
       API_BACKEND_URL: ${API_BACKEND_URL:?set API_BACKEND_URL to the ALB internal listener (name or both zone addresses)}
     ports:
-      - "${FE_PORT:?set FE_PORT (checked free with ss -ltn)}:3000"
+      - "${BIND_ADDR:-0.0.0.0}:${FE_PORT:?set FE_PORT (checked free with ss -ltn)}:3000"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
       interval: 5s
