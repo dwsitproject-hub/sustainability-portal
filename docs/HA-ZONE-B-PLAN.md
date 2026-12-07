@@ -78,7 +78,7 @@ Every change sits behind an env setting whose default is today's behaviour.
 1. Unit/integration: advisory lock (two concurrent runs, one executes), `ready` 503 cases, trust-proxy IP.
 2. Two-node local test: two BE containers on one DB and one storage folder, nginx in front. Results: both nodes healthy with the storage marker check on; `ha-check.sh failover` 60/60 OK while api-1 was stopped; `dbdrop` recovered in 2 s without a restart; `ratelimit` reached 429 (counters are per node, so the effective limit is up to 2x; the script sends 25 requests). Real-Postgres lock test: `job-lock.integration.spec.ts` (needs `TEST_DATABASE_URL`, skipped otherwise): one of two nodes runs the job, lock released after success or error.
 
-### Phase 5 — Zone B pilot (isolated), then ALB test hostname
+### Phase 5 — Zone B pilot (isolated), then ALB test hostname — PREPARED, NOT EXECUTED (runbook: `HA-ZONE-B-PILOT-RUNBOOK.md`; Infra questions: `HA-ZONE-B-INFRA-REQUEST.md`; needs Infra answers and your access to Zone B)
 Follow section 5 below.
 
 ## 4. Checklist
