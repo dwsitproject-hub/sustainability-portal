@@ -46,12 +46,15 @@ SUBNET="$(get_env SLMS_SUBNET)"
 if echo "$SUBNET" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$'; then
   IFS=. read -r a b _ _ <<<"${SUBNET%/*}"
   if [ "$a" = "172" ] && [ "$b" -ge 16 ] && [ "$b" -le 31 ]; then bad "$SUBNET lies inside 172.16.0.0/12 (VPC range)"; else ok "$SUBNET is outside 172.16.0.0/12"; fi
-  pfx="$a.$b."
-  if ip route 2>/dev/null | awk '{print $1}' | grep -E "^$pfx" | grep -v "^$SUBNET$" | grep -q .; then
-    bad "a route already covers $pfx*: $(ip route | awk '{print $1}' | grep -E "^$pfx" | tr '\n' ' ')"
-  else ok "no route clashes with $SUBNET"; fi
-  docker network ls -q | xargs -r docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' 2>/dev/null | tr ' ' '\n' | grep -qx "$SUBNET" \
-    && note "an existing Docker network already uses $SUBNET (fine if it is this project's)" || ok "no other Docker network uses $SUBNET"
+  CLASH=""
+  while read -r r; do
+    [ -z "$r" ] || [ "$r" = "default" ] && continue
+    cidr_overlap "$SUBNET" "$r" && CLASH="$CLASH $r"
+  done < <(ip route 2>/dev/null | awk '{print $1}' | sort -u)
+  # Our own project's bridge may already hold this subnet; that is fine, anything else is a clash.
+  OWN="$(docker network ls --filter "label=com.docker.compose.project=$(get_env COMPOSE_PROJECT)" -q | xargs -r docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' 2>/dev/null || true)"
+  for r in $CLASH; do case " $OWN " in *" $r "*) ;; *) BADCLASH="${BADCLASH:-} $r" ;; esac; done
+  if [ -n "${BADCLASH:-}" ]; then bad "$SUBNET overlaps existing route(s):$BADCLASH"; else ok "no route overlaps $SUBNET"; fi
 else bad "SLMS_SUBNET is not a CIDR: '$SUBNET'"; fi
 
 echo "5. Internet"

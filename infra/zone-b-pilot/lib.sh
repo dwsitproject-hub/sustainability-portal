@@ -74,3 +74,14 @@ pg_run() {
   local url="$1"; shift
   docker run --rm -i -e "PGURL=$url" "$PG_IMAGE" "$@"
 }
+
+# CIDR overlap helpers (pure bash). cidr_overlap A B -> 0 when the two ranges share addresses.
+ip2int() { local IFS=.; local a b c d; read -r a b c d <<<"$1"; echo $(( (a << 24) | (b << 16) | (c << 8) | d )); }
+cidr_overlap() {
+  local ai="${1%/*}" bi="${2%/*}" al=32 bl=32 m mask
+  [[ "$1" == */* ]] && al="${1#*/}"
+  [[ "$2" == */* ]] && bl="${2#*/}"
+  m=$(( al < bl ? al : bl ))
+  mask=$(( m == 0 ? 0 : (0xFFFFFFFF << (32 - m)) & 0xFFFFFFFF ))
+  (( ($(ip2int "$ai") & mask) == ($(ip2int "$bi") & mask) ))
+}
