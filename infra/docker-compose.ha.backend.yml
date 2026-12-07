@@ -1,0 +1,106 @@
+# Backend — HIGH AVAILABILITY (two-zone). One compose file for every environment; only the env file differs.
+#
+# - No local Postgres: the database is ApsaraDB, reached by hostname in DATABASE_URL.
+# - No Redis (the app no longer uses it).
+# - Two API containers (api-1, api-2) per node so a rolling release always keeps one serving.
+#   Production nodes may run only api-1 (`up -d api-1`); the pilot runs both.
+# - No container_name, no fixed IPs. The Docker network subnet is pinned (SLMS_SUBNET) outside the VPC
+#   (172.16.0.0/12) and office ranges so routes to RDS, the Synology and the office are not hidden.
+# - Migrations run ONCE as a one-off step (infra/zone-b-pilot/release.sh), never at container start.
+#
+# Usage (settings live outside the checkout, e.g. /opt/slms-pilot/):
+#   docker compose --env-file /opt/slms-pilot/backend.env -f infra/docker-compose.ha.backend.yml up -d
+# Keys: infra/env.example.ha.backend
+
+name: ${COMPOSE_PROJECT:-slms-ha-backend}
+
+x-api: &api
+  image: slms-api:${IMAGE_TAG:-ha}
+  build:
+    context: ..
+    dockerfile: apps/api/Dockerfile
+  restart: always
+  stop_grace_period: 30s
+  networks: [slms]
+  # Joins the gid that owns files on the Synology CIFS mount (findmnt -o OPTIONS <path>).
+  group_add:
+    - "${STORAGE_GROUP_ID:-1001}"
+  environment: &api-env
+    NODE_ENV: production
+    PORT: 3001
+    API_PREFIX: api/v1
+    DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (ApsaraDB hostname, sslmode=require)}
+    JWT_SECRET: ${JWT_SECRET:?}
+    JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+    JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?}
+    JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+    JWT_ADMIN_SECRET: ${JWT_ADMIN_SECRET:?}
+    JWT_ADMIN_EXPIRES_IN: ${JWT_ADMIN_EXPIRES_IN:-8h}
+    CORS_ORIGIN: ${CORS_ORIGIN:?}
+    CORS_ORIGINS: ${CORS_ORIGINS:-}
+    STORAGE_ROOT_PATH: /app/storage
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_SECURE: ${SMTP_SECURE:-false}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASS: ${SMTP_PASS:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+    MAIL_FROM_NAME: ${MAIL_FROM_NAME:-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+    WEB_URL: ${WEB_URL:-${CORS_ORIGIN}}
+    APP_BASE_URL: ${APP_BASE_URL:-${WEB_URL:-${CORS_ORIGIN}}}
+    FRONTEND_URL: ${FRONTEND_URL:-${WEB_URL:-${CORS_ORIGIN}}}
+    API_PUBLIC_BASE_URL: ${API_PUBLIC_BASE_URL:-}
+    REGISTRATION_DOMAIN_RESTRICTION_ENABLED: ${REGISTRATION_DOMAIN_RESTRICTION_ENABLED:-true}
+    OIDC_DISCOVERY_URL: ${OIDC_DISCOVERY_URL:-}
+    OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+    OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+    OIDC_SCOPES: ${OIDC_SCOPES:-openid email profile}
+    SESSION_COOKIE_SAMESITE: ${SESSION_COOKIE_SAMESITE:-Lax}
+    SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+    NOTIFICATION_JOB_ENABLED: ${NOTIFICATION_JOB_ENABLED:-true}
+    # --- HA ---
+    RUN_MIGRATIONS: "false"
+    TRUST_PROXY: ${TRUST_PROXY:?set TRUST_PROXY to the proxy address ranges (ALB, frontends, WAF)}
+    PG_POOL_MAX: ${PG_POOL_MAX:-10}
+    READINESS_REQUIRE_STORAGE: "true"
+    STORAGE_MOUNT_MARKER: ${STORAGE_MOUNT_MARKER:-}
+    JOB_LOCK_ENABLED: "true"
+    SHUTDOWN_DRAIN_MS: ${SHUTDOWN_DRAIN_MS:-5000}
+    SHUTDOWN_FORCE_EXIT_MS: ${SHUTDOWN_FORCE_EXIT_MS:-25000}
+    RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+    THROTTLE_TTL: ${THROTTLE_TTL:-60000}
+    THROTTLE_LIMIT: ${THROTTLE_LIMIT:-600}
+    AUTH_THROTTLE_TTL: ${AUTH_THROTTLE_TTL:-60000}
+    AUTH_THROTTLE_LIMIT: ${AUTH_THROTTLE_LIMIT:-10}
+  volumes:
+    # The share must already be mounted before the container is created: a bind mount resolves once,
+    # so an unmounted path leaves the container on an empty directory (readiness then fails via the marker).
+    - ${STORAGE_HOST_PATH:?set STORAGE_HOST_PATH to the mounted document folder}:/app/storage:rw
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/api/v1/health/ready"]
+    interval: 5s
+    timeout: 3s
+    retries: 3
+    start_period: 30s
+  deploy:
+    resources:
+      limits:
+        memory: 1G
+
+services:
+  api-1:
+    <<: *api
+    ports:
+      - "${BE_PORT_1:?set BE_PORT_1 (checked free with ss -ltn)}:3001"
+
+  api-2:
+    <<: *api
+    ports:
+      - "${BE_PORT_2:?set BE_PORT_2 (checked free with ss -ltn)}:3001"
+
+networks:
+  slms:
+    ipam:
+      config:
+        - subnet: ${SLMS_SUBNET:?set SLMS_SUBNET to the /24 registered with Infra}

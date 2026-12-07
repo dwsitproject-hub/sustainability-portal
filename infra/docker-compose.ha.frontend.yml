@@ -1,0 +1,50 @@
+# Frontend — HIGH AVAILABILITY (two-zone). One compose file for every environment; only the env file differs.
+#
+# - Image is built with API_PROXY_RUNTIME=true: /api/v1 is proxied at RUN time to API_BACKEND_URL, which
+#   must be the ALB INTERNAL listener (its Zone A and Zone B addresses), never a host IP, never localhost.
+# - No container_name; the Docker network subnet is pinned (SLMS_SUBNET) outside the VPC and office ranges.
+# - Health check: GET /health (no API call).
+#
+# Usage:
+#   docker compose --env-file /opt/slms-pilot/frontend.env -f infra/docker-compose.ha.frontend.yml up -d
+# Keys: infra/env.example.ha.frontend
+
+name: ${COMPOSE_PROJECT:-slms-ha-frontend}
+
+services:
+  web:
+    image: slms-web:${IMAGE_TAG:-ha}
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${API_URL:-/api/v1}
+        API_PROXY_RUNTIME: "true"
+        NODE_OPTIONS: ${NODE_OPTIONS:-}
+        BUILD_LOW_MEMORY: ${BUILD_LOW_MEMORY:-}
+    restart: always
+    stop_grace_period: 20s
+    networks: [slms]
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: ${API_URL:-/api/v1}
+      API_BACKEND_URL: ${API_BACKEND_URL:?set API_BACKEND_URL to the ALB internal listener (name or both zone addresses)}
+    ports:
+      - "${FE_PORT:?set FE_PORT (checked free with ss -ltn)}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+networks:
+  slms:
+    ipam:
+      config:
+        - subnet: ${SLMS_SUBNET:?set SLMS_SUBNET to the /24 registered with Infra}

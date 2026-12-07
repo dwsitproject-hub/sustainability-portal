@@ -1,0 +1,14 @@
+# Zone B PILOT add-on (backend node only): a mail catcher so no real user receives a test e-mail.
+# Use together with docker-compose.ha.backend.yml:
+#   docker compose --env-file /opt/slms-pilot/backend.env \
+#     -f infra/docker-compose.ha.backend.yml -f infra/docker-compose.ha.pilot.yml up -d
+# and set SMTP_HOST=mailpit, SMTP_PORT=1025, SMTP_SECURE=false in the pilot env file.
+# The web UI is published on 127.0.0.1:8025 only (use an SSH tunnel to read mail).
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.20
+    restart: unless-stopped
+    networks: [slms]
+    ports:
+      - "127.0.0.1:8025:8025"

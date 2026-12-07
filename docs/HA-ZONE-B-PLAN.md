@@ -56,7 +56,7 @@ Every change sits behind an env setting whose default is today's behaviour.
 
 **Status: Phase 1 implemented on this branch (uncommitted), typecheck and `nest build` clean, 26 new tests pass.**
 
-**Rate limiting depends on `TRUST_PROXY`.** The client IP is `req.ip`. Chain: client, WAF, ALB, FE proxy, ALB internal listener, BE. If the hop count is wrong, every user shares one counter and gets throttled together (login: 10 per minute for the whole site). Set `TRUST_PROXY` in the HA compose files and verify in the pilot by logging `req.ip` for a request from your laptop.
+**Rate limiting depends on `TRUST_PROXY`.** The client IP is `req.ip`. Chain: client, WAF, ALB, FE proxy, ALB internal listener, BE. If the hop count is wrong, every user shares one counter and gets throttled together (login: 10 per minute for the whole site). Set `TRUST_PROXY` (CSV of proxy ranges) in the settings file and verify in the pilot with `ha-check.sh ratelimit` from one laptop (429 after about 10 wrong logins) while a second machine is unaffected.
 
 ### Phase 2 — Frontend changes (`apps/web`) — implemented and tested locally
 1. Added `GET/HEAD /health` (200, no API call) and excluded it from the auth middleware.
@@ -68,10 +68,10 @@ Every change sits behind an env setting whose default is today's behaviour.
 
 **Rate limiting and `TRUST_PROXY`:** hop counts differ by path (public: client, WAF, ALB, FE; office: no WAF), so use a CSV of the proxy ranges (`172.28.80.0/20,172.28.96.0/20` plus the WAF ranges) instead of a number.
 
-### Phase 3 — Infra files (`infra/`)
+### Phase 3 — Infra files (`infra/`) — DONE (files written; compose validated, scripts syntax-checked, not yet run on a Zone B host)
 1. `docker-compose.ha.backend.yml`: no `container_name`, no local postgres, pinned subnet (`SLMS_SUBNET`), ports from env, `STORAGE_HOST_PATH` required, healthcheck on `/api/v1/health/ready`, `stop_grace_period: 30s`.
 2. `docker-compose.ha.frontend.yml`: same rules, healthcheck on `/health`.
-3. `infra/zone-b-pilot/`: `preflight.sh` (unfilled values, taken ports, subnet vs routes, DB/internet access), `copy-db.sh`, `release.sh be|fe` (build, keep `:prev`, migrate once, rolling replace), `ha-check.sh`.
+3. `infra/zone-b-pilot/`: `preflight.sh` (unfilled values, taken ports, subnet vs routes, DB/internet access), `copy-db.sh`, `release.sh be|fe` (build, keep `:prev`, migrate once, rolling replace), `ha-check.sh health|failover|dbdrop|ratelimit`, `lib.sh` (shared). `docker-compose.ha.pilot.yml` adds Mailpit for the pilot.
 4. `infra/env.example.ha.*` with the same keys for staging and production; no IPs.
 
 ### Phase 4 — Tests
@@ -118,7 +118,7 @@ Follow section 5 below.
 - [ ] DB drop: kill DB sessions, next request works
 - [ ] Upload on node 1, download on node 2
 - [ ] Expiry job triggered: Mailpit shows each e-mail once
-- [ ] Rate limiting: 11 rapid wrong logins from one laptop get 429; a second client (other IP) is unaffected; `req.ip` in the log is the laptop IP, not an ALB or FE address
+- [ ] Rate limiting: 11 rapid wrong logins from one laptop get 429; a second client (other IP) is unaffected; run `ha-check.sh ratelimit` from both clients to prove it
 - [ ] Write-up sent to the HA lead
 
 ### E. ALB onboarding (test hostname)
