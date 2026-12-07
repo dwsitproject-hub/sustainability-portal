@@ -1,4 +1,4 @@
-# Production — SINGLE SERVER (Postgres, Redis, API, Web on one host).
+# Production — SINGLE SERVER (Postgres, API, Web on one host).
 # Usage: docker compose --env-file infra/.env -f infra/docker-compose.prod.yml up -d
 #
 # Split servers (same pattern as dev):
@@ -7,11 +7,11 @@
 # Ports: DB 5000, Web 8000, API 8001.
 #
 # Required in infra/.env (see infra/env.example):
-#   DB_USER, DB_PASSWORD, DB_NAME, REDIS_PASSWORD, JWT_SECRET, JWT_REFRESH_SECRET, JWT_ADMIN_SECRET
+#   DB_USER, DB_PASSWORD, DB_NAME, JWT_SECRET, JWT_REFRESH_SECRET, JWT_ADMIN_SECRET
 #   API_URL (public URL for API), CORS_ORIGIN, STORAGE_HOST_PATH
 # Optional: CMS_URL, SMTP_*, WEB_URL, API_PUBLIC_BASE_URL, COOKIE_DOMAIN
 # External DB: set DATABASE_URL for ApsaraDB (docs/MIGRATE-TO-APSARA-DB.md). After cutover
-# use `up -d redis api web` so local postgres is not started again.
+# use `up -d api web` so local postgres is not started again.
 
 name: slms-prod-all
 
@@ -40,25 +40,6 @@ services:
         reservations:
           memory: 512M
 
-  redis:
-    image: redis:7
-    container_name: slms-redis-prod
-    restart: always
-    volumes:
-      - redis_data:/data
-    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
-    healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-        reservations:
-          memory: 128M
-
   api:
     build:
       context: ..
@@ -72,9 +53,6 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://${DB_USER:-slms}:${DB_PASSWORD}@${DB_HOST:-postgres}:${DB_PORT:-5432}/${DB_NAME:-slms}?schema=public}
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
@@ -109,9 +87,6 @@ services:
       - "8001:3001"
     volumes:
       - ${STORAGE_HOST_PATH:-./data/storage}:/app/storage:rw
-    depends_on:
-      redis:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3001/api/v1/health"]
       interval: 30s
@@ -151,4 +126,3 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:

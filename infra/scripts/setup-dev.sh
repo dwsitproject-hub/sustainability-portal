@@ -36,7 +36,7 @@ cd "$SCRIPT_DIR/../.."
 # Start infrastructure services
 echo -e "${YELLOW}Starting infrastructure services...${NC}"
 cd infra
-docker-compose up -d postgres redis mailhog
+docker-compose up -d postgres mailhog
 cd ..
 
 # Wait for PostgreSQL to be ready
@@ -65,7 +65,6 @@ echo -e "${GREEN}========================================${NC}"
 echo ""
 echo "Available services:"
 echo "  - PostgreSQL (API):    localhost:5432"
-echo "  - Redis:               localhost:${REDIS_HOST_PORT:-6380}"
 echo "  - Mailhog UI:          http://localhost:8025"
 echo ""
 echo "Run the applications:"

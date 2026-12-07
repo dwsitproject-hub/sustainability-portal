@@ -29,7 +29,7 @@ Set-Location "$ScriptDir\..\.."
 # Start infrastructure services
 Write-Host "Starting infrastructure services..." -ForegroundColor Yellow
 Set-Location "infra"
-docker-compose up -d postgres redis mailhog
+docker-compose up -d postgres mailhog
 Set-Location ".."
 
 # Wait for PostgreSQL to be ready
@@ -68,8 +68,6 @@ Write-Host "========================================" -ForegroundColor Green
 Write-Host ""
 Write-Host "Available services:"
 Write-Host "  - PostgreSQL (API):    localhost:5432"
-$redisHostPort = if ($env:REDIS_HOST_PORT) { $env:REDIS_HOST_PORT } else { "6380" }
-Write-Host "  - Redis:               localhost:$redisHostPort"
 Write-Host "  - Mailhog UI:          http://localhost:8025"
 Write-Host ""
 Write-Host "Run the applications:"

@@ -7,7 +7,6 @@
 - ✅ Shared package built
 - ✅ Docker infrastructure running:
   - PostgreSQL (port 5544)
-  - Redis (port 6379)
   - Mailhog (ports 8025, 1025)
 - ✅ Environment files exist (api, web)
 - ✅ Database connection verified

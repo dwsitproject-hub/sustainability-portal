@@ -25,6 +25,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${API_URL}
         API_BACKEND_URL: ${API_BACKEND_URL}
+        API_PROXY_RUNTIME: ${API_PROXY_RUNTIME:-}
         NODE_OPTIONS: ${NODE_OPTIONS:-}
         BUILD_LOW_MEMORY: ${BUILD_LOW_MEMORY:-}
     container_name: slms-web-prod

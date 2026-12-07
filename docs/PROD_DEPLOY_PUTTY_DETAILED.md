@@ -173,7 +173,7 @@ Copy the line it prints (e.g. `K7x...==`). Run it **three more times** so you ha
 1. `JWT_SECRET`
 2. `JWT_REFRESH_SECRET`
 3. `JWT_ADMIN_SECRET`
-4. (optional) one for `DB_PASSWORD`, one for `REDIS_PASSWORD`, or generate more with the same command.
+4. (optional) one for `DB_PASSWORD`, or generate more with the same command.
 
 Example (run multiple times):
 
@@ -203,25 +203,40 @@ nano .env
 1. **DB_PASSWORD**  
    Replace `your-db-password` with a strong password (e.g. one of the values you generated).
 
-2. **REDIS_PASSWORD**  
-   Replace `your-redis-password` with another strong value.
-
-3. **JWT_SECRET**  
+2. **JWT_SECRET**  
    Replace with the first value from `openssl rand -base64 48`.
 
-4. **JWT_REFRESH_SECRET**  
+3. **JWT_REFRESH_SECRET**  
    Replace with the second value.
 
-5. **JWT_ADMIN_SECRET**  
+4. **JWT_ADMIN_SECRET**  
    Replace with the third value.
 
-6. **CORS_ORIGIN**  
+5. **CORS_ORIGIN**  
    Replace `YOUR_FRONTEND_SERVER_IP` with the **frontend** server IP and keep the port `:8000`.  
    Example: `CORS_ORIGIN=http://192.168.1.10:8000`  
    No trailing slash.
 
-7. **STORAGE_HOST_PATH** and **STORAGE_ROOT_PATH**  
-   Point at the Synology (or local) mount, e.g. `STORAGE_HOST_PATH=/mnt/nas/slms-docs` and `STORAGE_ROOT_PATH=/app/storage`.
+6. **STORAGE_HOST_PATH**, **STORAGE_ROOT_PATH**, and **STORAGE_GROUP_ID**  
+   `STORAGE_ROOT_PATH=/app/storage` is the path inside the container and does not change.  
+   `STORAGE_HOST_PATH` is the folder holding the `Procedure/`, `Sustainability/`, `Certificate/`, `License/`, and `Updates/` folders: `/mnt/synology-apps/SUSTAINABILITY-PORTAL` in production, `/mnt/synology-apps/dev/SUSTAINABILITY-PORTAL` for the dev backend. Confirm the share is mounted and the folder is really there:
+
+   ```bash
+   findmnt /mnt/synology-apps
+   ls -la /mnt/synology-apps/SUSTAINABILITY-PORTAL
+   ```
+
+   If `findmnt` prints nothing, the share is not mounted and Docker will bind an empty directory, so every document download fails with “File not found in storage” even though the files are visible in Synology. Only use a path under a share listed in `/etc/fstab` with `_netdev`; a mount created by hand is lost at the next reboot while the container restarts into the empty directory underneath it. Mount the share **before** creating the container, since a bind mount is resolved once at container start.  
+   Set `STORAGE_GROUP_ID` to the `gid=` value from `findmnt -o OPTIONS <path>` (e.g. `1001`). The API runs as uid 1000, and a CIFS mount with `file_mode=0660` grants access only to the forced uid/gid, so without the matching group the API gets permission errors.
+
+   After changing either value, recreate the container and confirm the files are visible from inside it:
+
+   ```bash
+   docker compose -f infra/docker-compose.prod.backend.yml --env-file infra/.env up -d --force-recreate api
+   docker exec slms-api-prod sh -c 'ls -la /app/storage'
+   ```
+
+   The API also logs the storage root and its top-level folders at startup; an empty root is reported as a warning there.
 
 **Save and exit in nano:**
 
@@ -267,7 +282,7 @@ List containers:
 docker compose -f infra/docker-compose.prod.backend.yml ps
 ```
 
-**You should see:** All services “Up” (postgres, redis, api). After ApsaraDB cutover, postgres may be stopped.
+**You should see:** All services “Up” (postgres, api). After ApsaraDB cutover, postgres may be stopped.
 
 View API logs:
 
@@ -482,7 +497,7 @@ git pull origin BRANCH
 cd infra
 cp env.example.backend .env
 nano .env
-# Edit: DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET, JWT_REFRESH_SECRET, JWT_ADMIN_SECRET, CORS_ORIGIN (http://FRONTEND_IP:8000), STORAGE_HOST_PATH. Save: Ctrl+O, Enter, Ctrl+X.
+# Edit: DB_PASSWORD, JWT_SECRET, JWT_REFRESH_SECRET, JWT_ADMIN_SECRET, CORS_ORIGIN (http://FRONTEND_IP:8000), STORAGE_HOST_PATH. Save: Ctrl+O, Enter, Ctrl+X.
 
 cd ~/sustainability-portal
 chmod +x infra/up-prod-backend.sh

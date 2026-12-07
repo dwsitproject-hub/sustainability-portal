@@ -20,18 +20,6 @@ class EnvironmentVariables {
   DATABASE_URL: string;
 
   @IsString()
-  @IsOptional()
-  REDIS_HOST: string = 'localhost';
-
-  @IsNumber()
-  @IsOptional()
-  REDIS_PORT: number = 6379;
-
-  @IsString()
-  @IsOptional()
-  REDIS_PASSWORD?: string;
-
-  @IsString()
   JWT_SECRET: string;
 
   @IsString()
@@ -128,6 +116,35 @@ class EnvironmentVariables {
   @IsOptional()
   SESSION_COOKIE_SECURE?: string;
 
+  // HA / multi-node (all optional; unset keeps single-node behaviour)
+  @IsString()
+  @IsOptional()
+  TRUST_PROXY?: string; // hops (e.g. 2), true/false, or CSV of IPs/CIDRs
+
+  @IsString()
+  @IsOptional()
+  PG_POOL_MAX?: string; // Prisma connection_limit per container
+
+  @IsString()
+  @IsOptional()
+  READINESS_REQUIRE_STORAGE?: string; // "true": /health/ready fails when the document store is missing
+
+  @IsString()
+  @IsOptional()
+  STORAGE_MOUNT_MARKER?: string; // file under STORAGE_ROOT_PATH that proves the share is mounted
+
+  @IsString()
+  @IsOptional()
+  JOB_LOCK_ENABLED?: string; // "false" bypasses the cross-node job lock
+
+  @IsString()
+  @IsOptional()
+  SHUTDOWN_DRAIN_MS?: string;
+
+  @IsString()
+  @IsOptional()
+  SHUTDOWN_FORCE_EXIT_MS?: string;
+
   // Throttling (rate limiting)
   @IsNumber()
   @IsOptional()
@@ -136,6 +153,18 @@ class EnvironmentVariables {
   @IsNumber()
   @IsOptional()
   THROTTLE_LIMIT?: number;
+
+  @IsString()
+  @IsOptional()
+  RATE_LIMIT_ENABLED?: string; // "false" switches rate limiting off
+
+  @IsNumber()
+  @IsOptional()
+  AUTH_THROTTLE_TTL?: number; // ms, login/register/password-reset window
+
+  @IsNumber()
+  @IsOptional()
+  AUTH_THROTTLE_LIMIT?: number; // requests per window per IP
 }
 
 export function validate(config: Record<string, unknown>) {

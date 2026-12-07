@@ -1,12 +1,12 @@
 #!/usr/bin/env sh
-# Run DEVELOPMENT backend stack (Postgres, Redis, API) with the correct env file.
+# Run DEVELOPMENT backend stack (Postgres, API) with the correct env file.
 # Compose file: docker-compose.dev.backend.yml (project name: slms-dev-backend).
 # Production backend: ./infra/up-prod-backend.sh (docker-compose.prod.backend.yml).
 #
 # Usage (from repo root or infra/):
 #   ./infra/up-dev-backend.sh up -d                 # first start (includes local Postgres)
 #   ./infra/up-dev-backend.sh up -d --build api     # routine API rebuild (does not start Postgres)
-#   ./infra/up-dev-backend.sh up -d redis api       # after ApsaraDB cutover
+#   ./infra/up-dev-backend.sh up -d api       # after ApsaraDB cutover
 #   ./infra/up-dev-backend.sh down
 # See docs/MIGRATE-TO-APSARA-DB.md
 #

@@ -71,6 +71,6 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|assets|images|backgrounds|banners|api|logo\\.png|site\\.webmanifest|android-chrome[^/]*\\.png|.*\\.(?:png|jpe?g|gif|svg|webp|ico|txt|xml|webmanifest|json|map)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|health$|assets|images|backgrounds|banners|api|logo\\.png|site\\.webmanifest|android-chrome[^/]*\\.png|.*\\.(?:png|jpe?g|gif|svg|webp|ico|txt|xml|webmanifest|json|map)$).*)',
   ],
 };

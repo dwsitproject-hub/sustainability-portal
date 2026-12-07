@@ -476,8 +476,8 @@ safety_dump_docker() {
 }
 
 start_staging_api_rds() {
-  log "Starting staging redis + api (do not start local Postgres after ApsaraDB cutover)..."
-  compose_staging up -d redis api
+  log "Starting staging api (do not start local Postgres after ApsaraDB cutover)..."
+  compose_staging up -d api
 }
 
 start_staging_api_docker() {

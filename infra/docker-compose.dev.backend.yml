@@ -1,4 +1,4 @@
-# Backend server only — DEVELOPMENT (Postgres, Redis, API).
+# Backend server only — DEVELOPMENT (Postgres, API).
 # Production equivalent: docker-compose.prod.backend.yml + ./infra/up-prod-backend.sh
 #
 # Usage (from repo root):
@@ -6,12 +6,12 @@
 #
 # Routine deploy uses Docker layer cache. Use build --no-cache only when troubleshooting.
 # If disk is low: ./infra/clean-dev-cache.sh
-# Env: infra/.env.be.dev or infra/.env (DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET, CORS_ORIGIN, …).
+# Env: infra/.env.be.dev or infra/.env (DB_PASSWORD, JWT_SECRET, CORS_ORIGIN, …).
 # Document files: bind mount STORAGE_HOST_PATH → /app/storage (see STORAGE_ROOT_PATH).
 # Project name isolates volumes from prod on the same host.
 #
 # Database: default is local Docker Postgres. To use ApsaraDB, set DATABASE_URL (see
-# docs/MIGRATE-TO-APSARA-DB.md). After cutover, start only redis+api (`up -d redis api`);
+# docs/MIGRATE-TO-APSARA-DB.md). After cutover, start only api (`up -d api`);
 # a bare `up -d` starts the local postgres service again.
 
 name: slms-dev-backend
@@ -40,24 +40,6 @@ services:
         reservations:
           memory: 256M
 
-  redis:
-    image: redis:7
-    restart: always
-    volumes:
-      - redis_data:/data
-    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD} --maxmemory 200mb --maxmemory-policy allkeys-lru
-    healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-        reservations:
-          memory: 128M
-
   api:
     build:
       context: ..
@@ -72,9 +54,6 @@ services:
       DB_USERNAME: ${DB_USER:-slms}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_DATABASE: ${DB_NAME:-slms}
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-refresh-secret-change-in-production}
       JWT_ADMIN_SECRET: ${JWT_ADMIN_SECRET:-admin-secret-change-in-production}
@@ -103,9 +82,6 @@ services:
       - "${API_PORT:-3001}:${API_PORT:-3001}"
     volumes:
       - ${STORAGE_HOST_PATH:-./data/storage}:/app/storage:rw
-    depends_on:
-      redis:
-        condition: service_healthy
     deploy:
       resources:
         limits:
@@ -113,4 +89,3 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:

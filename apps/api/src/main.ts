@@ -4,6 +4,8 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import * as cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+import { parseTrustProxy } from './common/trust-proxy';
+import { readShutdownOptions, registerGracefulShutdown } from './common/graceful-shutdown';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -18,6 +20,25 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
+
+  // Behind WAF / ALB / FE proxy: trust X-Forwarded-* only from this many hops (TRUST_PROXY).
+  // Unset keeps Express's default, so nothing changes until the env is set.
+  const trustProxy = parseTrustProxy(configService.get<string>('TRUST_PROXY'));
+  if (trustProxy !== undefined) {
+    app.getHttpAdapter().getInstance().set('trust proxy', trustProxy);
+    logger.log(`trust proxy = ${String(trustProxy)}`);
+  }
+
+  if (
+    trustProxy === undefined &&
+    process.env.NODE_ENV === 'production' &&
+    configService.get<string>('RATE_LIMIT_ENABLED') !== 'false'
+  ) {
+    logger.warn(
+      'Rate limiting is on but TRUST_PROXY is not set: behind a proxy every client shares one counter. ' +
+        'Set TRUST_PROXY to the number of proxy hops in front of the API.',
+    );
+  }
 
   app.use(cookieParser());
 
@@ -125,6 +146,9 @@ async function bootstrap() {
     });
     logger.log('Swagger documentation enabled at /docs');
   }
+
+  // Fail /health/ready, drain, close in-flight requests and the DB pool on SIGTERM.
+  registerGracefulShutdown(app, readShutdownOptions());
 
   const port = configService.get('PORT', 3001);
   await app.listen(port);

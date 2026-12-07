@@ -67,7 +67,7 @@ cp apps/web/env.example apps/web/.env.local
 pnpm dev:infra
 ```
 
-This starts **only** Postgres, Redis, and Mailhog (API and Web run locally in the next step). Document files are stored under `./data/storage` when using Docker API, or set `STORAGE_ROOT_PATH` for local API. Wait ~30 seconds, then verify:
+This starts **only** Postgres and Mailhog (API and Web run locally in the next step). Document files are stored under `./data/storage` when using Docker API, or set `STORAGE_ROOT_PATH` for local API. Wait ~30 seconds, then verify:
 
 ```bash
 docker ps
@@ -91,7 +91,7 @@ For other environments, use dedicated files (for example):
 Each environment **must** have:
 
 - Its own `DATABASE_URL` and `STORAGE_ROOT_PATH` (no sharing between local/dev/uat/prod).
-- Server runtimes that use ApsaraDB RDS: set a full `DATABASE_URL` (including `sslmode`) and after cutover start only `redis` and `api`.
+- Server runtimes that use ApsaraDB RDS: set a full `DATABASE_URL` (including `sslmode`) and after cutover start only `api`.
 - Strong, unique `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `JWT_ADMIN_SECRET` (do not reuse `env.example` placeholders).
 
 ### 6. Start Development
@@ -122,7 +122,7 @@ This starts:
 
 | Command | Description |
 |---------|-------------|
-| `pnpm dev:infra` | Start infra only (postgres, redis, mailhog) for local dev |
+| `pnpm dev:infra` | Start infra only (postgres, mailhog) for local dev |
 | `pnpm dev:infra:full` | Start infra + API + Web in Docker |
 | `pnpm dev:infra:logs` | View infrastructure logs |
 | `pnpm dev:infra:down` | Stop infrastructure |
@@ -158,7 +158,6 @@ This starts:
 | Service | Port | Credentials |
 |---------|------|-------------|
 | PostgreSQL | 5544 | user: `slms`, password: `slms`, db: `slms` |
-| Redis | 6379 | (no auth) |
 | Document storage | `./data/storage` | Bind mount when API runs in Docker |
 | Mailhog SMTP | 1025 | (no auth) |
 | Mailhog UI | 8025 | (no auth) |
@@ -271,19 +270,6 @@ NEXT_PUBLIC_API_URL=http://localhost:3002/api/v1
 ### Strapi / CMS
 
 Strapi CMS is no longer used. All content and admin features are served by the single Next.js app (`apps/web`) and the NestJS API (`apps/api`).
-### Redis Connection Issues
-
-1. **Verify Redis is running:**
-   ```bash
-   docker ps | grep redis
-   ```
-
-2. **Test connection:**
-   ```bash
-   docker exec -it slms-redis redis-cli ping
-   # Should return: PONG
-   ```
-
 ### File upload issues
 
 1. **Upload fails in admin:**

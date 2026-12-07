@@ -26,6 +26,10 @@ ARG NODE_OPTIONS=--max-old-space-size=1536
 ENV NODE_OPTIONS=${NODE_OPTIONS}
 ARG API_BACKEND_URL
 ENV API_BACKEND_URL=$API_BACKEND_URL
+# HA: set true to drop the build-time /api/v1 rewrite; the runtime route handler proxies using the
+# API_BACKEND_URL of the running container (same image in every zone/environment).
+ARG API_PROXY_RUNTIME=
+ENV API_PROXY_RUNTIME=${API_PROXY_RUNTIME}
 ARG BUILD_LOW_MEMORY=
 ENV BUILD_LOW_MEMORY=${BUILD_LOW_MEMORY}
 COPY --from=deps /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml /app/tsconfig.base.json ./

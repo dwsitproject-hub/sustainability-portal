@@ -34,6 +34,7 @@ import { ChangeEmailDto } from './dto/change-email.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Public } from './decorators/public.decorator';
+import { StrictThrottle } from '../../common/throttle';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -43,6 +44,7 @@ export class AuthController {
   constructor(private authService: AuthService) {}
 
   @Public()
+  @StrictThrottle()
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -75,6 +77,7 @@ export class AuthController {
   }
 
   @Public()
+  @StrictThrottle()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'User login' })
@@ -187,6 +190,7 @@ export class AuthController {
     return result;
   }
 
+  @StrictThrottle()
   @Post('resend-verification')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Resend email verification link' })
@@ -208,6 +212,7 @@ export class AuthController {
     return this.authService.changeEmail(dto.currentEmail, dto.newEmail);
   }
 
+  @StrictThrottle()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request password reset (single-use link sent by email)' })
@@ -220,6 +225,7 @@ export class AuthController {
     return this.authService.forgotPassword(dto.email);
   }
 
+  @StrictThrottle()
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset password with token from forgot-password email' })

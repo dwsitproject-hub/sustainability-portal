@@ -1,12 +1,16 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { withPoolLimit } from './database-url';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
+    // PG_POOL_MAX sets Prisma's connection_limit per container (unset: Prisma's default).
+    const url = withPoolLimit(process.env.DATABASE_URL, process.env.PG_POOL_MAX);
     super({
+      ...(url && url !== process.env.DATABASE_URL ? { datasources: { db: { url } } } : {}),
       log: [
         { emit: 'event', level: 'query' },
         { emit: 'stdout', level: 'info' },

@@ -21,7 +21,7 @@ async function doFetch(
   backendUrl: string,
   method: string,
   headers: HeadersInit,
-  body: string | undefined,
+  body: ArrayBuffer | undefined,
   redirect: RequestRedirect = 'follow',
 ): Promise<Response> {
   return fetch(backendUrl, {
@@ -75,16 +75,12 @@ async function proxyToBackend(request: NextRequest, pathSegments: string[]) {
 
   const isOidc = path.startsWith('auth/oidc');
 
-  let body: string | undefined;
-  const contentType = request.headers.get('content-type') || '';
+  // Forward the body byte for byte (JSON, form posts and binary alike).
+  let body: ArrayBuffer | undefined;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     try {
-      if (contentType.includes('application/json')) {
-        const json = await request.json();
-        body = JSON.stringify(json);
-      } else {
-        body = await request.text();
-      }
+      const buf = await request.arrayBuffer();
+      body = buf.byteLength > 0 ? buf : undefined;
     } catch {
       body = undefined;
     }
@@ -97,7 +93,8 @@ async function proxyToBackend(request: NextRequest, pathSegments: string[]) {
     const res = await doFetch(backendUrl, method, headers, body, redirect);
     return await forwardResponse(request, res, isOidc);
   } catch (err) {
-    if (/localhost|127\.0\.0\.1/.test(backendUrl)) {
+    // Docker-name fallback is for local compose only: never when API_BACKEND_URL is configured.
+    if (!getRuntimeBackendBase() && /localhost|127\.0\.0\.1/.test(backendUrl)) {
       const fallbackUrl = backendUrl.replace(/https?:\/\/[^/]+/, DOCKER_API_ORIGIN);
       try {
         const res = await doFetch(fallbackUrl, method, headers, body, redirect);
@@ -162,17 +159,14 @@ async function forwardResponse(
     });
   }
 
-  const responseBody = await res.text();
-  let response: NextResponse;
-  try {
-    const data = responseBody ? JSON.parse(responseBody) : null;
-    response = NextResponse.json(data, { status: res.status, headers: responseHeaders });
-  } catch {
-    response = new NextResponse(responseBody || null, {
-      status: res.status,
-      headers: responseHeaders,
-    });
-  }
+  // Binary-safe: documents and images pass through untouched. fetch() has already decoded any
+  // content-encoding, so the upstream length no longer applies.
+  responseHeaders.delete('content-length');
+  const responseBody = await res.arrayBuffer();
+  const response = new NextResponse(
+    responseBody.byteLength > 0 && res.status !== 204 && res.status !== 304 ? responseBody : null,
+    { status: res.status, headers: responseHeaders },
+  );
   if (isOidc) {
     applyOidcCookies(response, setCookies, requestIsHttps);
   }

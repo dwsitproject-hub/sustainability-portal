@@ -9,6 +9,13 @@ if [ -f /etc/alpine-release ]; then
     export PRISMA_QUERY_ENGINE_LIBRARY="$PRISMA_ENGINE_PATH"
   fi
 fi
+# HA: with two backend nodes, migrations run once as a one-off step (release script), then every
+# node starts with RUN_MIGRATIONS=false. Default stays true (today's behaviour).
+if [ "${RUN_MIGRATIONS:-true}" = "false" ]; then
+  echo "RUN_MIGRATIONS=false: skipping database migrations."
+  exec node dist/main.js
+fi
+
 echo "Running database migrations..."
 attempt=1
 # Retries cover local Docker Postgres coming up in parallel (API no longer depends_on postgres)

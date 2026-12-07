@@ -6,7 +6,7 @@
 # Usage (from repo root):
 #   ./infra/up-prod-backend.sh up -d --build        # first start (includes local Postgres)
 #   ./infra/up-prod-backend.sh up -d --build api    # routine API rebuild (does not start Postgres)
-#   ./infra/up-prod-backend.sh up -d redis api      # after ApsaraDB cutover
+#   ./infra/up-prod-backend.sh up -d api      # after ApsaraDB cutover
 #   ./infra/up-prod-backend.sh down
 # See docs/MIGRATE-TO-APSARA-DB.md
 #

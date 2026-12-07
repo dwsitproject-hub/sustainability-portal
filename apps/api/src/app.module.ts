@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { BullModule } from '@nestjs/bullmq';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminAuthModule } from './modules/admin-auth/admin-auth.module';
@@ -25,7 +24,6 @@ import { NotificationEngineModule } from './modules/notification-engine/notifica
 import { HealthModule } from './modules/health/health.module';
 import { PlanningActivitiesModule } from './modules/planning-activities/planning-activities.module';
 import { OperationalUnitsModule } from './modules/operational-units/operational-units.module';
-import { QueuesModule } from './queues/queues.module';
 import configuration from './config/configuration';
 import { validate } from './config/env.validation';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
@@ -33,8 +31,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { CsrfGuard } from './common/guards/csrf.guard';
-
-const redisEnabled = process.env.REDIS_ENABLED !== 'false';
+import { defaultThrottle } from './common/throttle';
 
 @Module({
   imports: [
@@ -46,26 +43,18 @@ const redisEnabled = process.env.REDIS_ENABLED !== 'false';
       envFilePath: ['.env.local', '.env'],
     }),
 
-    // Rate limiting (global, use library defaults)
-    ThrottlerModule.forRoot(),
-
-    // BullMQ for Redis queues (optional: set REDIS_ENABLED=false to run without Redis, e.g. local dev)
-    ...(redisEnabled
-      ? [
-          BullModule.forRootAsync({
-            imports: [ConfigModule],
-            useFactory: (configService: ConfigService) => ({
-              connection: {
-                host: configService.get('REDIS_HOST', 'localhost'),
-                port: configService.get('REDIS_PORT', 6379),
-                password: configService.get('REDIS_PASSWORD', undefined),
-              },
-            }),
-            inject: [ConfigService],
-          }),
-          QueuesModule,
-        ]
-      : []),
+    // Rate limiting per client IP, counted in memory on each node (so with two backends the
+    // effective limit is up to twice the configured one). Window/limit: THROTTLE_TTL (ms) and
+    // THROTTLE_LIMIT; credential endpoints use @StrictThrottle (AUTH_THROTTLE_*).
+    // RATE_LIMIT_ENABLED=false switches it off. The client IP comes from req.ip, so set TRUST_PROXY
+    // to the number of proxy hops in front of the API or every user will share one counter.
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        throttlers: [defaultThrottle()],
+        skipIf: () => config.get<string>('RATE_LIMIT_ENABLED') === 'false',
+      }),
+    }),
 
     // Database
     PrismaModule,
@@ -115,4 +104,3 @@ const redisEnabled = process.env.REDIS_ENABLED !== 'false';
   ],
 })
 export class AppModule {}
-

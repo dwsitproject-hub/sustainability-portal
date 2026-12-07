@@ -14,6 +14,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AdminAuthService } from './admin-auth.service';
 import { AdminAuthGuard } from './guards/admin-auth.guard';
 import { AdminLoginDto } from './dto/admin-login.dto';
+import { StrictThrottle } from '../../common/throttle';
 
 const ADMIN_ACCESS_TOKEN_COOKIE = 'admin_access_token';
 
@@ -22,6 +23,7 @@ const ADMIN_ACCESS_TOKEN_COOKIE = 'admin_access_token';
 export class AdminAuthController {
   constructor(private adminAuthService: AdminAuthService) {}
 
+  @StrictThrottle()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login' })

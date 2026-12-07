@@ -3,6 +3,9 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
 import { NotificationEngineService } from './notification-engine.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { JobLockService } from '../../prisma/job-lock.service';
+
+export const EXPIRY_JOB_NAME = 'expiry-notification-check';
 
 @Injectable()
 export class ExpiryNotificationTask {
@@ -13,6 +16,7 @@ export class ExpiryNotificationTask {
     private readonly notificationEngine: NotificationEngineService,
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
+    private readonly jobLock: JobLockService,
   ) {}
 
   /**
@@ -21,7 +25,7 @@ export class ExpiryNotificationTask {
    * 08:00 WIB = 01:00 UTC
    */
   @Cron('0 1 * * *', {
-    name: 'expiry-notification-check',
+    name: EXPIRY_JOB_NAME,
     timeZone: 'Asia/Jakarta',
   })
   async handleExpiryNotifications(): Promise<void> {
@@ -44,7 +48,15 @@ export class ExpiryNotificationTask {
     this.logger.log('Starting expiry notification check...');
 
     try {
-      const stats = await this.notificationEngine.processExpiryNotifications();
+      // One node at a time: with two backends every node fires this cron.
+      const locked = await this.jobLock.runExclusive(EXPIRY_JOB_NAME, () =>
+        this.notificationEngine.processExpiryNotifications(),
+      );
+      if (!locked.acquired) {
+        this.logger.log('Expiry notification job is running on another node, skipping');
+        return;
+      }
+      const stats = locked.result;
 
       const duration = Date.now() - startTime;
       this.logger.log(
@@ -79,7 +91,13 @@ export class ExpiryNotificationTask {
     const startTime = Date.now();
 
     try {
-      const stats = await this.notificationEngine.processExpiryNotifications();
+      const locked = await this.jobLock.runExclusive(EXPIRY_JOB_NAME, () =>
+        this.notificationEngine.processExpiryNotifications(),
+      );
+      if (!locked.acquired) {
+        return { success: false, message: 'Job already running on another node' };
+      }
+      const stats = locked.result;
       const duration = Date.now() - startTime;
 
       await this.logJobExecution(stats, duration, null);
@@ -119,7 +137,7 @@ export class ExpiryNotificationTask {
           entityType: 'EXPIRY_NOTIFICATION',
           entityId: null,
           metadata: {
-            jobName: 'expiry-notification-check',
+            jobName: EXPIRY_JOB_NAME,
             duration,
             timestamp: new Date().toISOString(),
             success: !error,

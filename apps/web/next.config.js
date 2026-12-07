@@ -12,7 +12,11 @@ const nextConfig = {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1',
   },
   // Proxy /api/v1 to backend so admin cookie is set on same origin (required when frontend and API are on different hosts).
+  // The destination is fixed at BUILD time. With API_PROXY_RUNTIME=true at build the rewrite is omitted and
+  // app/api/v1/[...path]/route.ts proxies instead, reading API_BACKEND_URL at RUN time, so one image
+  // serves every zone and environment (HA builds). Unset keeps today's behaviour.
   async rewrites() {
+    if (process.env.API_PROXY_RUNTIME === 'true') return [];
     let backend =
       process.env.API_BACKEND_URL ||
       process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/v1\/?$/, '') ||
