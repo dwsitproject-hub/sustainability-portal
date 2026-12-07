@@ -74,9 +74,9 @@ Every change sits behind an env setting whose default is today's behaviour.
 3. `infra/zone-b-pilot/`: `preflight.sh` (unfilled values, taken ports, subnet vs routes, DB/internet access), `copy-db.sh`, `release.sh be|fe` (build, keep `:prev`, migrate once, rolling replace), `ha-check.sh health|failover|dbdrop|ratelimit`, `lib.sh` (shared). `docker-compose.ha.pilot.yml` adds Mailpit for the pilot.
 4. `infra/env.example.ha.*` with the same keys for staging and production; no IPs.
 
-### Phase 4 — Tests
+### Phase 4 — Tests — DONE (local, two BE containers + one Postgres + nginx stand-in for the ALB; FE tier not run locally)
 1. Unit/integration: advisory lock (two concurrent runs, one executes), `ready` 503 cases, trust-proxy IP.
-2. Two-node local test: two BE containers on one DB and one storage folder, FE pointing at both.
+2. Two-node local test: two BE containers on one DB and one storage folder, nginx in front. Results: both nodes healthy with the storage marker check on; `ha-check.sh failover` 60/60 OK while api-1 was stopped; `dbdrop` recovered in 2 s without a restart; `ratelimit` reached 429 (counters are per node, so the effective limit is up to 2x; the script sends 25 requests). Real-Postgres lock test: `job-lock.integration.spec.ts` (needs `TEST_DATABASE_URL`, skipped otherwise): one of two nodes runs the job, lock released after success or error.
 
 ### Phase 5 — Zone B pilot (isolated), then ALB test hostname
 Follow section 5 below.

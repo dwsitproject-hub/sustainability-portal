@@ -4,7 +4,7 @@
 #   ha-check.sh health                 FE and both BE containers answer their health URLs
 #   ha-check.sh failover [N]           N requests through the FE while one BE container is stopped (default 80)
 #   ha-check.sh dbdrop                 kill the BE's DB sessions; readiness must recover without a restart
-#   ha-check.sh ratelimit [BASE_URL]   11+ wrong logins from this client must end in 429
+#   ha-check.sh ratelimit [BASE_URL]   wrong logins from this client must end in 429 (counters are per node: needs 2x limit+1)
 #
 # Environment:
 #   FE_URL   where requests enter (default http://127.0.0.1:$FE_PORT from frontend.env, else BASE_URL)
@@ -62,9 +62,9 @@ case "$CMD" in
   ratelimit)
     BASE="${1:-${FE_URL:-}}"
     if [ -z "$BASE" ]; then be_env; BASE="http://127.0.0.1:$(get_env BE_PORT_1)"; fi
-    log "11+ wrong logins against $BASE/api/v1/auth/login (limit is AUTH_THROTTLE_LIMIT per minute)"
+    log "up to ${RATELIMIT_REQUESTS:-25} wrong logins against $BASE/api/v1/auth/login (limit is AUTH_THROTTLE_LIMIT per minute per node; 2 nodes need up to 2x+1)"
     got429=0; codes=""
-    for i in $(seq 1 14); do
+    for i in $(seq 1 "${RATELIMIT_REQUESTS:-25}"); do
       c="$(curl -s -o /dev/null -m 8 -w '%{http_code}' -H 'Content-Type: application/json' \
             -d '{"email":"ratelimit-probe@example.invalid","password":"wrong-password"}' "$BASE/api/v1/auth/login" || echo 000)"
       codes="$codes $c"; [ "$c" = "429" ] && got429=1
