@@ -67,7 +67,12 @@ if [ "$TIER" = "be" ]; then
   URL="$(pg_url "$(get_env DATABASE_URL)")"
   DB="${URL%%\?*}"; DB="${DB##*/}"
   echo "$URL" | grep -qE 'sslmode=(require|verify)' && ok "TLS requested (sslmode)" || bad "DATABASE_URL has no sslmode=require"
-  case "$DB" in *pilot*) ok "database name '$DB' looks like a pilot database" ;; *) bad "database '$DB' does not contain 'pilot'; the pilot must never use the production database" ;; esac
+  ALLOW="$(get_env PILOT_DB_ALLOW_NAME)"
+  case "$DB" in
+    *pilot*) ok "database name '$DB' looks like a pilot database" ;;
+    *) if [ -n "$ALLOW" ] && [ "$ALLOW" = "$DB" ]; then note "database '$DB' is explicitly allowed (PILOT_DB_ALLOW_NAME); you confirmed it is a STAGING database, not production. Its schema will be migrated by release.sh --migrate."
+       else bad "database '$DB' does not contain 'pilot'; the pilot must never use the production database (an existing staging database can be allowed with PILOT_DB_ALLOW_NAME=$DB)"; fi ;;
+  esac
   if docker run --rm "$PG_IMAGE" pg_isready -d "$URL" -t 8 >/dev/null 2>&1; then ok "database reachable"; else bad "database not reachable from this host"; fi
 
   echo "7. Document storage"

@@ -14,7 +14,7 @@ DUMP="${1:-}"; YES="${2:-}"
 
 URL="$(pg_url "$(get_env DATABASE_URL)")"
 DB="${URL%%\?*}"; DB="${DB##*/}"
-case "$DB" in *pilot*) ;; *) die "refusing: database '$DB' does not contain 'pilot'" ;; esac
+case "$DB" in *pilot*) ;; *) [ "$(get_env PILOT_DB_ALLOW_NAME)" = "$DB" ] || die "refusing: database '$DB' does not contain 'pilot'" ;; esac
 
 log "target database: $DB"
 COUNT="$(pg_run "$URL" sh -c 'psql "$PGURL" -Atc "select count(*) from information_schema.tables where table_schema='"'"'public'"'"'"' | tr -d '[:space:]')"
