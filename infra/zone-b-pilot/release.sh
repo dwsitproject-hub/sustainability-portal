@@ -28,7 +28,7 @@ done
 TAG="$(get_env IMAGE_TAG)"; TAG="${TAG:-ha}"
 if [ "$TIER" = "be" ]; then IMAGE="slms-api"; SERVICES=(api-1 api-2); else IMAGE="slms-web"; SERVICES=(web); fi
 
-"$(dirname "${BASH_SOURCE[0]}")/preflight.sh" "$TIER" || die "pre-flight failed; fix it before releasing"
+bash "$(dirname "${BASH_SOURCE[0]}")/preflight.sh" "$TIER" || die "pre-flight failed; fix it before releasing"
 
 if $ROLLBACK; then
   docker image inspect "$IMAGE:prev" >/dev/null 2>&1 || die "no $IMAGE:prev image to roll back to"
