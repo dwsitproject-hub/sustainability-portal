@@ -16,19 +16,28 @@ CMD="${1:-}"; shift || true
 
 be_env()  { ENV_FILE="$SLMS_ENV_DIR/backend.env"; }
 fe_env()  { ENV_FILE="$SLMS_ENV_DIR/frontend.env"; }
-code()    { curl -s -o /dev/null -m 8 -w '%{http_code}' "$1" || echo 000; }
+code()    { curl -s -o /dev/null -m 8 -w '%{http_code}' "$1" || true; }
 expect()  { local want="$1" url="$2" got; got="$(code "$url")"; if [ "$got" = "$want" ]; then log "OK   $url -> $got"; else warn "FAIL $url -> $got (wanted $want)"; FAIL=1; fi; }
 FAIL=0
 be_host() { local h; h="$(get_env BIND_ADDR)"; case "$h" in ""|0.0.0.0) echo 127.0.0.1 ;; *) echo "$h" ;; esac; }
 
 case "$CMD" in
   health)
-    be_env; P1="$(get_env BE_PORT_1)"; P2="$(get_env BE_PORT_2)"
-    expect 200 "http://$(be_host):$P1/api/v1/health/live"
-    expect 200 "http://$(be_host):$P1/api/v1/health/ready"
-    expect 200 "http://$(be_host):$P2/api/v1/health/live"
-    expect 200 "http://$(be_host):$P2/api/v1/health/ready"
-    if [ -f "$SLMS_ENV_DIR/frontend.env" ]; then fe_env; expect 200 "http://$(be_host):$(get_env FE_PORT)/health"; fi
+    # Check whichever tier has a settings file on this node (a frontend-only node has no backend.env).
+    [ -f "$SLMS_ENV_DIR/backend.env" ] || [ -f "$SLMS_ENV_DIR/frontend.env" ] || die "no backend.env or frontend.env in $SLMS_ENV_DIR"
+    if [ -f "$SLMS_ENV_DIR/backend.env" ]; then
+      be_env; P1="$(get_env BE_PORT_1)"; P2="$(get_env BE_PORT_2)"; H="$(be_host)"
+      for p in "$P1" "$P2"; do
+        [ -n "$p" ] || continue
+        expect 200 "http://$H:$p/api/v1/health/live"
+        expect 200 "http://$H:$p/api/v1/health/ready"
+      done
+    fi
+    if [ -f "$SLMS_ENV_DIR/frontend.env" ]; then
+      fe_env; H="$(be_host)"
+      log "frontend on $H (this node's own address from BIND_ADDR; must be THIS server's IP, not another zone's)"
+      expect 200 "http://$H:$(get_env FE_PORT)/health"
+    fi
     ;;
 
   failover)
