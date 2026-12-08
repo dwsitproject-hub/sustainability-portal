@@ -73,7 +73,12 @@ if [ "$TIER" = "be" ]; then
   echo "7. Document storage"
   SH="$(get_env STORAGE_HOST_PATH)"; MK="$(get_env STORAGE_MOUNT_MARKER)"
   if [ -d "$SH" ]; then
-    findmnt "$SH" >/dev/null 2>&1 && ok "$SH is a mount point" || note "$SH is not a mount point (fine only for a local-disk pilot with the marker check off)"
+    FST="$(findmnt -n -o FSTYPE -T "$SH" 2>/dev/null || true)"
+    case "$FST" in
+      cifs|smb3|nfs|nfs4) ok "$SH is on a network share ($FST)" ;;
+      *) if [ "$(get_env STORAGE_ALLOW_LOCAL)" = "true" ]; then note "$SH is on local disk ($FST): uploads will NOT be shared between nodes (STORAGE_ALLOW_LOCAL=true)"
+         else bad "$SH is on local disk ($FST), not the Synology. Mount the share first. A marker file created by hand on the local disk proves nothing (set STORAGE_ALLOW_LOCAL=true only for a single-node test)"; fi ;;
+    esac
     [ -w "$SH" ] && ok "writable" || bad "not writable by this user"
     [ -z "$MK" ] || { [ -e "$SH/$MK" ] && ok "marker $MK present" || bad "marker $SH/$MK missing (create it on the share once)"; }
   else bad "STORAGE_HOST_PATH '$SH' does not exist"; fi
