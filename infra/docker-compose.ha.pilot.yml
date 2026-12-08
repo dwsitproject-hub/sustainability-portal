@@ -12,3 +12,6 @@ services:
     networks: [slms]
     ports:
       - "127.0.0.1:8025:8025"
+      # SMTP for a backend in the other zone. Default is local only; set MAILPIT_SMTP_BIND to this node's private IP
+      # (and open 1025 to that backend only in the security group) so BE Zone A can send its test mail here.
+      - "${MAILPIT_SMTP_BIND:-127.0.0.1}:1025:1025"
