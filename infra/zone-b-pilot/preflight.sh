@@ -85,7 +85,10 @@ if [ "$TIER" = "be" ]; then
 else
   echo "6. Backend address"
   AB="$(get_env API_BACKEND_URL)"
-  echo "$AB" | grep -qE '^https?://(localhost|127\.|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)' && bad "API_BACKEND_URL '$AB' is localhost or an IP; use the ALB internal listener name" || ok "API_BACKEND_URL is a name"
+  if echo "$AB" | grep -qE '^https?://(localhost|127\.)'; then bad "API_BACKEND_URL '$AB' is localhost; use the ALB internal listener address"
+  elif ! echo "$AB" | grep -qE '^https?://[^/]+:[0-9]+'; then bad "API_BACKEND_URL '$AB' needs the scheme and the listener port, e.g. http://<ALB private address>:13500"
+  elif echo "$AB" | grep -qE '^https?://[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then note "API_BACKEND_URL uses an address ($AB): fine if it is the ALB's PRIVATE address (internal listener), never a backend server or a public EIP"
+  else ok "API_BACKEND_URL is a name"; fi
   curl -s -m 8 -o /dev/null "$AB/api/v1/health/live" && ok "ALB internal listener answers" || note "ALB internal listener not answering yet (set it up before the pilot tests)"
 fi
 
